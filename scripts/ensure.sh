@@ -10,7 +10,8 @@
 # Per profile prints one line: ok | started | not ok | stale | down | blocked, plus status fields.
 # A logged-out profile's supervisor parks (<dir>/supervise.parked) instead of restart-looping; that shows as
 # "not ok (logged_out; supervisor N parked ...)" and is never restarted from here (re-pair fixes it).
-# Exit 0 when every profile is ok/started, 1 otherwise. Also prints "! WARN <p>: history_chats.txt missing ..."
+# Exit 0 when every profile is ok/started, 1 otherwise. A non --check run then starts the executables in
+# ~/.whatsapp-bridge/ensure.d/ (see the end of this file). Also prints "! WARN <p>: history_chats.txt missing ..."
 # for any profile without a history-sync allowlist (informational; does not change the exit code).
 set -u
 root="$HOME/.whatsapp-bridge"
@@ -133,4 +134,16 @@ for p in "${profiles[@]}"; do
   fi
   echo "! WARN $p: history_chats.txt missing: history-sync replay OFF; review $dir/history_chats.txt.suggested, copy wanted lines to history_chats.txt"
 done
+
+# Post hooks: every executable in ~/.whatsapp-bridge/ensure.d/ runs after a non --check pass, in name order,
+# for host-specific extras (for example starting a health timer). Output goes to ensure.d.log, never to stdout
+# (timer.sh parses stdout), fds 8/9 are closed, each hook gets 30s, and the exit code above is unchanged.
+if [ $check -eq 0 ] && [ -d "$root/ensure.d" ]; then
+  to=(); command -v timeout >/dev/null 2>&1 && to=(timeout 30)
+  for h in "$root"/ensure.d/*; do
+    [ -f "$h" ] && [ -x "$h" ] || continue
+    hrc=0; ${to[@]+"${to[@]}"} "$h" </dev/null >>"$root/ensure.d.log" 2>&1 8>&- 9>&- || hrc=$?
+    [ $hrc -eq 0 ] || echo "$(date '+%F %T') ensure.d/$(basename "$h") exited $hrc" >>"$root/ensure.d.log"
+  done
+fi
 exit $rc
