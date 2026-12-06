@@ -11,4 +11,6 @@ echo "== replay suite"
 go test -count=1 -run '^TestReplaySoak$' -v . | grep -E '^(\s*--- |\s+replaysoak_test\.go|PASS|FAIL|ok\s)'
 echo "== full tests"
 go test -count=1 ./...
+echo "== timer script (isolated temp HOME, stubbed ensure and curl)"
+bash scripts/timer_test.sh | tail -1
 echo "soak: OK"
