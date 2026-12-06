@@ -262,6 +262,10 @@ per profile (exit 0 = all ok/started). `--check` only reports. A parked supervis
     scripts/ensure.sh            # call first in each agent run
     scripts/ensure.sh --check
 
+Host-specific extras go in `~/.whatsapp-bridge/ensure.d/`: after each non `--check` run, ensure.sh runs
+every executable there in name order (30s each, output to `~/.whatsapp-bridge/ensure.d.log`, exit code
+unchanged). For example, a hook that starts `scripts/timer.sh` if it is not running.
+
 ## Non-downloadable "media"
 
 Messages whatsmeow types as media but with nothing to download get a
