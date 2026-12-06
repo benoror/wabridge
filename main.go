@@ -498,9 +498,21 @@ func main() {
 			case *events.HistorySync:
 				hist.Handle(v) // allowlisted chats only, flagged replay; see history.go
 			case *events.OfflineSyncPreview:
+				// Counts only (no ids/content): proves what the server queued for us while the box was paused.
+				logf("offline sync: server queued %d (messages %d, notifications %d, receipts %d, app data %d)",
+					v.Total, v.Messages, v.Notifications, v.Receipts, v.AppDataChanges)
 				pipe.OfflineSync(true)
 			case *events.OfflineSyncCompleted:
+				logf("offline sync: completed (%d)", v.Count)
 				pipe.OfflineSync(false)
+			case *events.UndecryptableMessage:
+				// Silent before: a message whose ciphertext never reached this device (IsUnavailable) or
+				// could not be decrypted. whatsmeow already sends the retry receipt; log the message id
+				// and the chat kind only, so a "I sent it but it never arrived" report can be traced.
+				// Never the chat JID (a DM JID is the phone number), sender, or any text.
+				logf("inbox: undecryptable message id %s chat_kind %s ts %s unavailable=%v type=%q fail_mode=%q",
+					v.Info.ID, chatKind(v.Info.Chat), v.Info.Timestamp.UTC().Format(time.RFC3339),
+					v.IsUnavailable, v.UnavailableType, v.DecryptFailMode)
 			case *events.StreamReplaced:
 				// Terminal: another client connected with these keys. Reconnecting would kick it
 				// off and get kicked back forever. Halt, stay up idle (no supervisor restart loop).
