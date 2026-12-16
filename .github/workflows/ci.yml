@@ -20,11 +20,10 @@ jobs:
         run: |
           out=$(gofmt -l .)
           if [ -n "$out" ]; then echo "gofmt needed on:"; echo "$out"; exit 1; fi
-      - name: go vet
-        run: go vet ./...
-      - name: go test
-        run: go test -count=1 ./...
-      - name: soak
+      # soak.sh is the single check entrypoint: go vet, replay suite, full tests, shell tests.
+      - name: soak (-race)
+        env:
+          SOAK_TEST_FLAGS: -race
         run: scripts/soak.sh
       - name: build (CGO_ENABLED=0)
         run: CGO_ENABLED=0 go build -o /tmp/wabridge .
