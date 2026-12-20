@@ -10,7 +10,7 @@
 
 wabridge links an AI agent to a WhatsApp number as a linked device, keeps every inbound message in a durable local inbox, and wakes the agent with a ping that carries no message content. The agent can sleep, get suspended, or crash mid-turn, and nothing gets lost; a reply sent with the lease's stable id is never sent twice.
 
-Single static Go binary. Built on [whatsmeow](https://github.com/tulir/whatsmeow). MIT.
+Single static Go binary. Built on [whatsmeow](https://github.com/tulir/whatsmeow). Dual-licensed: [AGPL-3.0](LICENSE) or a commercial license.
 
 > ⚠️ wabridge speaks the unofficial WhatsApp Web multi-device protocol. WhatsApp can restrict or ban numbers that behave like bots. Use a dedicated number, keep it conversational, and never message people who didn't write first.
 
@@ -137,4 +137,13 @@ See [issues](https://github.com/benoror/wabridge/issues). Adapting wabridge to o
 
 ## License
 
-MIT
+Copyright (c) 2026 Ben Orozco
+
+wabridge is dual-licensed:
+
+- **Open source: [AGPL-3.0](LICENSE).** Use, modify and share it under the GNU Affero General Public License v3.0, including its source and network-use requirements.
+- **Commercial: commercial license via Moatless.** For proprietary or commercial use without the AGPL-3.0 obligations.
+
+`v0.0.1-alpha` was released under the MIT License and stays MIT. The AGPL-3.0 applies from the next release on.
+
+Heads-up for commercial use: wabridge links [go.mau.fi/libsignal](https://pkg.go.dev/go.mau.fi/libsignal) (GPL-3.0-or-later) through whatsmeow, and whatsmeow and go.mau.fi/util are MPL-2.0. Those keep their own licenses under either option.
