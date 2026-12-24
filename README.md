@@ -92,6 +92,9 @@ scripts/soak.sh            # go vet + replay suite + all tests; must end with "s
 - [docs/WAKE-CONTRACT.md](docs/WAKE-CONTRACT.md): the ping, claim and ack contract for any agent host
 - [docs/USAGE.md](docs/USAGE.md): full command, inbox-line and outbox reference
 - [docs/COMPARISON.md](docs/COMPARISON.md): feature and gap table vs wacli
+- [docs/PRODUCT.md](docs/PRODUCT.md): product principles and non-goals
+- [docs/DESIGN.md](docs/DESIGN.md): engineering conventions and verification
+- [docs/SECURITY.md](docs/SECURITY.md): trust boundaries, logging and approval gates
 - [examples/](examples/): a generic wake handler and inbox routine (both sides of the wake contract)
 
 ## How the wake loop works
