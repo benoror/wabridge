@@ -13,9 +13,14 @@
 # Stop:  kill "$(cat ~/.whatsapp-bridge/<p>/supervise.pid)"   (child gets SIGTERM; sleeps are interruptible)
 set -u
 p=${1:?usage: supervise.sh <profile>}
+# Same rule as wabridge --profile: one plain directory name, never a path.
+[[ "$p" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || { echo "supervise: invalid profile name" >&2; exit 2; }
 bin="$(cd "$(dirname "$0")/.." && pwd)/wabridge"
 dir="$HOME/.whatsapp-bridge/$p"
 log="$dir/bridge.log"
+umask 077
+mkdir -p "$dir"
+touch "$log" && chmod 600 "$log" # bridge.log holds JIDs and ids: owner only
 park="$dir/supervise.parked"
 min=${SUP_BACKOFF_MIN:-5}; max=${SUP_BACKOFF_MAX:-300}; reset_after=${SUP_RESET_AFTER:-600}; poll=${SUP_PARK_POLL:-60}
 echo $$ > "$dir/supervise.pid"

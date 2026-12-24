@@ -1,6 +1,8 @@
 # wabridge usage reference
 
 Minimal WhatsApp linked-device bridge (Go + whatsmeow). One profile = one number.
+A profile name is one directory name: letters, digits, `.`, `_` or `-`, starting with a letter or
+digit, at most 64 characters. Anything else (`..`, `/`, empty, ...) is rejected with exit 1.
 State lives in `~/.whatsapp-bridge/<profile>/` (chmod 700): `session.db` (keys, never commit), `inbox.jsonl`, media, logs, and profile files `webhook_url` / `webhook_key` (names only in docs; never print values).
 
 ## Build / run / restore
@@ -177,6 +179,12 @@ The only things ever skipped: true duplicates (same chat+id already written, `se
 after the inbox write) and inbox lines already claimed. Lines written before 2026-10-17 may carry the
 old name `"replay": true`; treat it like `delayed`.
 
+URL checks at `run` start: the scheme must be `http` or `https`. Plain `http` is accepted only for a
+loopback host (`127.0.0.0/8`, `::1`, `localhost`); any other `http` URL, or any other scheme, disables
+notifications (logged as `webhook: disabled: ...`, without the URL) while `run` keeps receiving
+messages into `inbox.jsonl`. `notify-test` exits 1 on such a URL. If `webhook_url` is set without
+`webhook_key`, `run` logs one warning at start (no URL or key) and still sends notices.
+
 Auth: if `~/.whatsapp-bridge/<profile>/webhook_key` exists (chmod 600; never logged), every POST
 carries `Authorization: Bearer <key>` (e.g. what Grok Bot routine webhooks expect; 401 otherwise).
 401/403 are not retried.
@@ -185,19 +193,30 @@ Test: `wabridge notify-test --profile <p>` sends one `{"profile","test":true,"co
 POST (wakes the routine once) and prints the status. Doesn't touch WhatsApp; safe while `run` is active.
 
 ## Run as service
-nohup:
-    nohup ./wabridge run --profile alice >> ~/.whatsapp-bridge/alice/bridge.log 2>&1 &
+nohup (set `umask 077` first so a new `bridge.log` is mode 600):
+    umask 077; nohup ./wabridge run --profile alice >> ~/.whatsapp-bridge/alice/bridge.log 2>&1 &
 
 systemd --user (`~/.config/systemd/user/wabridge@.service`):
     [Unit]
     Description=wabridge %i
     [Service]
     ExecStart=/path/to/wabridge run --profile %i
-    Restart=always
+    Restart=on-failure
     RestartSec=10
+    UMask=0077
     [Install]
     WantedBy=default.target
 Then `systemctl --user daemon-reload && systemctl --user enable --now wabridge@alice`.
+
+Do not use `Restart=always` here. After WhatsApp logs the device out, `run` records
+`state=logged_out` and exits 0; `Restart=always` would start it again every `RestartSec`,
+while a restart cannot help until the number is re-paired. `Restart=on-failure` restarts only
+after a non-zero exit (for example the watchdog giving up, exit 1) and leaves a logged-out
+profile stopped. Starting `run` while unpaired exits 1 (`not paired`), so `on-failure` still
+retries that case; systemd has no park-until-re-pair. For parking, run
+`scripts/supervise.sh <profile>` under systemd instead (`ExecStart=/path/to/scripts/supervise.sh %i`,
+`Restart=on-failure`). `UMask=0077` keeps a `bridge.log` created by systemd output redirection
+at mode 600.
 
 ## Caveats
 Unofficial client: violates WhatsApp ToS; the number can be banned. Avoid bulk/automated sending.

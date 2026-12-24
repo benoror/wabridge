@@ -149,11 +149,12 @@ func writeHistorySuggested(dir, profile string, names map[string]string, now tim
 
 // appendBridgeLog adds one timestamped line to <dir>/bridge.log (used where stderr is not the log).
 func appendBridgeLog(dir, line string) {
-	f, err := os.OpenFile(filepath.Join(dir, "bridge.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(dir, "bridge.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
 	defer f.Close()
+	f.Chmod(0o600) // tighten a log created earlier with a wider mode
 	fmt.Fprintf(f, "%s %s\n", time.Now().Format("2006-01-02 15:04:05"), line)
 }
 

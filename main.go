@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync"
 	"syscall"
@@ -29,7 +30,31 @@ import (
 
 func die(f string, a ...any) { fmt.Fprintf(os.Stderr, f+"\n", a...); os.Exit(1) }
 
+// Profile names: a profile is one directory name under ~/.whatsapp-bridge. Letters, digits, '.',
+// '_' and '-', starting with a letter or digit, at most 64 chars: no empty, '.', '..', '/', '\', NUL.
+var profileNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+func validProfileName(p string) bool {
+	if !profileNameRE.MatchString(p) {
+		return false
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	base := filepath.Join(home, ".whatsapp-bridge")
+	rel, err := filepath.Rel(base, filepath.Clean(filepath.Join(base, p)))
+	return err == nil && rel == p
+}
+
+func checkProfile(p string) {
+	if !validProfileName(p) {
+		die("invalid --profile %q: use letters, digits, '.', '_' or '-' (start with a letter or digit, max 64 chars)", p)
+	}
+}
+
 func profileDir(p string) string {
+	checkProfile(p)
 	home, _ := os.UserHomeDir()
 	d := filepath.Join(home, ".whatsapp-bridge", p)
 	if err := os.MkdirAll(d, 0o700); err != nil {
@@ -117,6 +142,11 @@ func main() {
 		n := &Notifier{URL: loadWebhook(d), Key: loadWebhookKey(d), Profile: *profile}
 		if n.URL == "" {
 			die("no webhook_url for profile %s", *profile)
+		}
+		if w, err := checkWebhookURL(n.URL, n.Key); err != nil {
+			die("notify-test: %v", err)
+		} else if w != "" {
+			fmt.Fprintln(os.Stderr, w)
 		}
 		body, _ := json.Marshal(map[string]any{"profile": *profile, "test": true, "count": 0,
 			"chats": []string{}, "inbox_path": filepath.Join(d, "inbox.jsonl")})
@@ -342,6 +372,15 @@ func main() {
 		mediaDir := filepath.Join(dir, "media")
 		os.MkdirAll(mediaDir, 0o700)
 		notif := &Notifier{URL: loadWebhook(dir), Key: loadWebhookKey(dir), Profile: *profile, InboxPath: f.Name(), Delay: 10 * time.Second, Cooldown: 60 * time.Second}
+		if notif.URL != "" {
+			// Refuse to send to an unsafe URL, but keep receiving: messages still land in inbox.jsonl.
+			if w, err := checkWebhookURL(notif.URL, notif.Key); err != nil {
+				fmt.Fprintln(os.Stderr, "webhook: disabled:", err)
+				notif.URL = ""
+			} else if w != "" {
+				fmt.Fprintln(os.Stderr, w)
+			}
+		}
 		seen := &SeenSet{Path: filepath.Join(dir, "seen.log")}
 		if err := seen.Load(); err != nil {
 			die("seen: %v", err)
