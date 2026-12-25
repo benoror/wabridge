@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -358,6 +360,41 @@ func loadWebhookKey(dir string) string {
 	}
 	os.Chmod(p, 0o600)
 	return strings.TrimSpace(string(b))
+}
+
+// checkWebhookURL validates webhook_url before anything is sent (errors never include the URL or key):
+//   - scheme must be http or https;
+//   - plain http is allowed only to a loopback host (127.0.0.0/8, ::1, localhost), so a webhook_key
+//     or notice never crosses a network unencrypted;
+//   - a missing webhook_key is allowed (it is optional) and only yields a warning.
+//
+// Returns a warning to log at startup ("" if none).
+func checkWebhookURL(raw, key string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "", fmt.Errorf("webhook_url is not a valid URL")
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+	case "http":
+		if !loopbackHost(u.Hostname()) {
+			return "", fmt.Errorf("webhook_url uses plain http to a non-loopback host; use https (http is allowed only for 127.0.0.1, ::1 or localhost)")
+		}
+	default:
+		return "", fmt.Errorf("webhook_url scheme must be http or https")
+	}
+	if key == "" {
+		return "webhook: no webhook_key configured; notices are sent without Authorization", nil
+	}
+	return "", nil
+}
+
+func loopbackHost(h string) bool {
+	if strings.EqualFold(h, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }
 
 // Post sends body to the webhook (with auth if Key set), up to 3 attempts. Returns last status.

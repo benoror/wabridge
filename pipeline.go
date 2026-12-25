@@ -194,7 +194,7 @@ func (p *MsgPipe) handle(v *events.Message, replay bool) bool {
 			for k, x := range extra {
 				line[k] = x
 			}
-			p.Log("inbox: empty text line classified %s %v (id %s)", t, extra, v.Info.ID)
+			p.Log("inbox: empty text line classified %s (id %s)", t, v.Info.ID) // extra may hold coordinates: inbox only
 		}
 	}
 	if mf == nil && v.Info.Type == "media" && pl.Type == "" {
